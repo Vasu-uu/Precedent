@@ -77,6 +77,22 @@ export function createDecisionRepository(deps: DecisionRepositoryDeps) {
     return toDecision(key, stored);
   }
 
+  async function listIndex(index: string, partition: string[]): Promise<Decision[]> {
+    const found: Decision[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await decisions.queryIndex(index, {
+        partition,
+        limit: PAGE_SIZE,
+        newestFirst: true,
+        ...(cursor ? { cursor } : {}),
+      });
+      found.push(...page.items.map(({ key, value }) => toDecision(key, value)));
+      cursor = page.nextCursor;
+    } while (cursor && found.length < MAX_PROJECT_DECISIONS);
+    return found.slice(0, MAX_PROJECT_DECISIONS);
+  }
+
   async function save(decision: Decision): Promise<Decision> {
     await decisions.put(decision.key, toStored(decision));
     return decision;
@@ -141,20 +157,18 @@ export function createDecisionRepository(deps: DecisionRepositoryDeps) {
     /** Newest first. Capped at MAX_PROJECT_DECISIONS so ranking stays in memory. */
     async listForProject(projectKey: string, status?: DecisionStatus): Promise<Decision[]> {
       const index = status ? DECISION_INDEXES.byProjectStatus : DECISION_INDEXES.byProject;
-      const partition = status ? [projectKey, status] : [projectKey];
-      const found: Decision[] = [];
-      let cursor: string | undefined;
-      do {
-        const page = await decisions.queryIndex(index.name, {
-          partition,
-          limit: PAGE_SIZE,
-          newestFirst: true,
-          ...(cursor ? { cursor } : {}),
-        });
-        found.push(...page.items.map(({ key, value }) => toDecision(key, value)));
-        cursor = page.nextCursor;
-      } while (cursor && found.length < MAX_PROJECT_DECISIONS);
-      return found.slice(0, MAX_PROJECT_DECISIONS);
+      return listIndex(index.name, status ? [projectKey, status] : [projectKey]);
+    },
+
+    /** Every project, newest first, for site-wide search. Callers filter by what the user can see. */
+    async listRecent(): Promise<Decision[]> {
+      return listIndex(DECISION_INDEXES.byUpdated.name, []);
+    },
+
+    async getMany(keys: string[]): Promise<Decision[]> {
+      const valid = keys.filter((key) => DECISION_KEY_PATTERN.test(key));
+      const records = await decisions.getMany(valid);
+      return records.map(({ key, value }) => toDecision(key, value));
     },
 
     /** Decisions linked to an issue key or `confluence-page:<id>`, newest first. */

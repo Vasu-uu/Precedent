@@ -11,6 +11,7 @@ export const DECISION_LINK_ENTITY = 'decision-link';
 export const DECISION_INDEXES = {
   byProject: { name: 'by-project', partition: ['projectKey'], range: 'updatedAt' },
   byProjectStatus: { name: 'by-project-status', partition: ['projectKey', 'status'], range: 'updatedAt' },
+  byUpdated: { name: 'by-updated', partition: [], range: 'updatedAt' },
 } as const;
 
 export const DECISION_LINK_INDEXES = {

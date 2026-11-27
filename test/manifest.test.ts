@@ -47,7 +47,7 @@ describe('manifest storage entities', () => {
     for (const index of Object.values(indexes)) {
       expect(declared!.indexes).toContainEqual({
         name: index.name,
-        partition: [...index.partition],
+        ...(index.partition.length > 0 ? { partition: [...index.partition] } : {}),
         range: [index.range],
       });
     }

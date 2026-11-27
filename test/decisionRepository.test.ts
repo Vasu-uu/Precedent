@@ -74,6 +74,13 @@ describe('decisionRepository', () => {
     expect(accepted.map((d) => d.key)).toEqual(['DEC-2']);
   });
 
+  it('lists every project newest first and fetches by key', async () => {
+    await log();
+    await log(sessionStorageDecision({ scope: { projectKeys: ['OPS'], components: [], labels: [] } }));
+    expect((await repo.listRecent()).map((d) => d.key)).toEqual(['DEC-2', 'DEC-1']);
+    expect((await repo.getMany(['DEC-2', 'DEC-9', 'bad'])).map((d) => d.key)).toEqual(['DEC-2']);
+  });
+
   it('pages through more than one index page', async () => {
     for (let i = 0; i < 130; i += 1) await log();
     expect(await repo.listForProject('MER')).toHaveLength(130);

@@ -118,6 +118,9 @@ app:
               - status
             range:
               - updatedAt
+          - name: by-updated
+            range:
+              - updatedAt
       - name: decision-link
         attributes:
           targetRef:

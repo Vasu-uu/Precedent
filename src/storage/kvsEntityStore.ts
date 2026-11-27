@@ -40,7 +40,7 @@ export function kvsEntityStore<T>(entityName: string): EntityStore<T> {
     async queryIndex(index, query: IndexQuery): Promise<IndexPage<T>> {
       let builder = entity
         .query()
-        .index(index, { partition: query.partition })
+        .index(index, query.partition.length > 0 ? { partition: query.partition } : undefined)
         .sort(query.newestFirst ? Sort.DESC : Sort.ASC)
         .limit(query.limit);
       if (query.cursor) builder = builder.cursor(query.cursor);
