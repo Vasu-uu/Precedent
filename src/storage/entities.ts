@@ -1,3 +1,4 @@
+import type { Candidate } from '../domain/candidate';
 import type { Decision } from '../domain/decision';
 
 /**
@@ -26,3 +27,12 @@ export interface DecisionLink {
 }
 
 export const DECISION_SEQUENCE_KEY = 'decision-sequence';
+
+export const CANDIDATE_ENTITY = 'candidate';
+
+export const CANDIDATE_INDEXES = {
+  byProjectStatus: { name: 'by-project-status', partition: ['projectKey', 'status'], range: 'score' },
+  bySourceStatus: { name: 'by-source-status', partition: ['sourceRef', 'status'], range: 'detectedAt' },
+} as const;
+
+export type StoredCandidate = Omit<Candidate, 'id'>;
