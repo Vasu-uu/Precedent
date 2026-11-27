@@ -2,6 +2,24 @@
 
 Things we found while building Precedent that differ from the original brief, or that shape later phases. Newest first.
 
+## 2026-11-27: Phase 1 storage and permissions
+
+**Staying on KVS custom entities, not Forge SQL.** Project listing and status filtering map directly onto two partitioned indexes (`by-project`, `by-project-status`, both ranged on `updatedAt`). Search loads up to 500 decisions for a project and ranks them in memory with BM25, which is fast at that size and keeps one code path for the project page, the issue hints and the agent. If a project ever passes 500 decisions, the page says so and search covers only the 500 most recently updated. Revisit with Forge SQL if that limit becomes real.
+
+**Every decision has one primary project.** Index partitions can't use arrays (`any` attributes can't be indexed), so `scope.projectKeys[0]` is stored as `projectKey` for indexing. Decisions logged from an issue always take that issue's project as primary.
+
+**Entity integers are 32-bit, so timestamps are `float`.** Millisecond timestamps overflow a 32-bit integer.
+
+**Storage keys can't contain `|`.** The documented key pattern is `[a-zA-Z0-9:._\s-#]`, so link keys use `#` (`MER-42#DEC-3`). The in-memory test store enforces the same pattern.
+
+**Every stored field is declared as an attribute.** The docs don't say whether undeclared fields are rejected, so we declare all of them. `test/manifest.test.ts` fails if `StoredDecision` gains a field the manifest doesn't declare, or if an index drifts from `src/storage/entities.ts`.
+
+**Decision keys are allocated without a lock.** A counter in KVS gives the next number; the decision is written with `FAIL_IF_EXISTS`, and on a clash we try the next number. Two people logging at once get consecutive keys, never the same one. The conflict error code isn't documented, so a failed write is only treated as a clash after re-reading the key.
+
+**Access follows Jira permissions.** Decisions live in app storage, which Jira permissions don't cover. Every resolver call first reads the issue or project as the current user (`asUser`), and fails if they can't see it. Status changes on the project page are limited to decisions scoped to that project. Anyone who can browse the project can mark a decision superseded or reversed; every change records who made it and when. A stricter rule (for example, only the owner or project admins) can come later if teams ask for it.
+
+**Added fields beyond the brief's model:** `statusChangedAt` and `statusChangedBy`, so a superseded or reversed decision shows who changed it.
+
 ## 2026-11-27: Phase 0 findings from the Forge docs
 
 **Forge CLI needs Node 22.23.4+ or 24.22.1+.** `@forge/cli` 16 refuses to run on Node 22.14. The `engines` field in `package.json` records the supported range.

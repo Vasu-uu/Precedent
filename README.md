@@ -6,12 +6,13 @@ Precedent is a Forge app for Jira and Confluence that keeps a decision log next 
 
 ## Status
 
-Early development. What works today:
+Early development. Built so far, but not yet tested on a live site:
 
-- A **Decisions** panel on Jira issues (empty for now).
+- A **Decisions** panel on Jira issues. It lists decisions linked to the issue, and **Log decision** records a new one with its outcome, rationale, rejected alternatives, owner, date and scope. The issue is always saved as the source.
+- A **Decisions** page in each Jira project. It lists the project's decisions newest first, with search and a status filter. Opening a decision shows its full record. From there you can mark it superseded (pointing to the decision that replaced it) or reversed.
 - A **Precedent** Rovo agent with its prompt in place. It has no actions yet, so it can't look anything up.
 
-The decision log, candidate detection, review queue, agent actions, MCP tools and Teamwork Graph integration are not built yet.
+Candidate detection, the review queue, agent actions, MCP tools, the Confluence byline and the Teamwork Graph integration are not built yet.
 
 ## Development setup
 
