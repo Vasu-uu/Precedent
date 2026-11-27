@@ -15,6 +15,21 @@ modules:
       render: native
       title: Decisions
       icon: resource:icons;decision.svg
+  trigger:
+    - key: detect-in-jira-comments
+      function: detect-in-jira-comment
+      events:
+        - avi:jira:commented:issue
+        - avi:jira:deleted:comment
+      filter:
+        ignoreSelf: true
+    - key: detect-in-confluence-pages
+      function: detect-in-confluence-page
+      events:
+        - avi:confluence:created:page
+        - avi:confluence:updated:page
+      filter:
+        ignoreSelf: true
   rovo:agent:
     - key: precedent-agent
       name: Precedent
@@ -28,6 +43,10 @@ modules:
       handler: backend/issuePanelResolver.handler
     - key: project-page-resolver
       handler: backend/projectPageResolver.handler
+    - key: detect-in-jira-comment
+      handler: backend/detectionTriggers.onJiraComment
+    - key: detect-in-confluence-page
+      handler: backend/detectionTriggers.onConfluencePage
 resources:
   - key: issue-panel
     path: src/frontend/issuePanel/index.tsx
@@ -40,6 +59,9 @@ resources:
 permissions:
   scopes:
     - read:jira-work
+    - read:confluence-content.summary
+    - read:confluence-content.all
+    - read:page:confluence
     - storage:app
 app:
   runtime:
@@ -108,3 +130,48 @@ app:
               - targetRef
             range:
               - decisionKey
+      - name: candidate
+        attributes:
+          projectKey:
+            type: string
+          status:
+            type: string
+          score:
+            type: float
+          sourceType:
+            type: string
+          sourceRef:
+            type: string
+          sourceTitle:
+            type: string
+          url:
+            type: string
+          excerpt:
+            type: string
+          highlights:
+            type: any
+          detectedPhrases:
+            type: any
+          authorAccountId:
+            type: string
+          detectedAt:
+            type: float
+          reviewedBy:
+            type: string
+          reviewedAt:
+            type: float
+          decisionKey:
+            type: string
+        indexes:
+          - name: by-project-status
+            partition:
+              - projectKey
+              - status
+            range:
+              - score
+          - name: by-source-status
+            partition:
+              - sourceRef
+              - status
+            range:
+              - detectedAt
