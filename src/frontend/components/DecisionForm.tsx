@@ -23,7 +23,7 @@ import {
 } from '@forge/react';
 import type { Alternative, Decision } from '../../domain/decision';
 import { LIMITS, type FieldErrors } from '../../domain/validateDecisionInput';
-import type { IssueSummary, LogDecisionPayload, Outcome } from '../../shared/api';
+import type { DecisionFormValues, Outcome } from '../../shared/api';
 import { todayIso } from '../formatDate';
 
 interface Option {
@@ -31,31 +31,37 @@ interface Option {
   value: string;
 }
 
-interface Props {
-  issue: IssueSummary;
+export interface DecisionFormProps {
+  heading: string;
+  submitLabel: string;
   accountId: string;
-  onSubmit: (payload: LogDecisionPayload) => Promise<Outcome<{ decision: Decision }>>;
+  initial?: Partial<Pick<DecisionFormValues, 'title' | 'outcome' | 'rationale' | 'components' | 'labels' | 'quote'>>;
+  componentOptions: string[];
+  labelOptions: string[];
+  quoteHelp: string;
+  /** Shown above the form, for example the excerpt being confirmed. */
+  context?: React.ReactNode;
+  onSubmit: (values: DecisionFormValues) => Promise<Outcome<{ decision: Decision }>>;
   onSaved: (decision: Decision) => void;
   onClose: () => void;
 }
 
 const toOptions = (values: string[]): Option[] => values.map((value) => ({ label: value, value }));
-const fromOptions = (selected: unknown): string[] =>
-  Array.isArray(selected) ? selected.map((option: Option) => option.value) : [];
 const inputValue = (event: { target: { value?: unknown } }): string => String(event.target.value ?? '');
 
 const EMPTY_ALTERNATIVE: Alternative = { option: '', whyNot: '' };
 
-export function LogDecisionForm({ issue, accountId, onSubmit, onSaved, onClose }: Props) {
-  const [title, setTitle] = useState('');
-  const [outcome, setOutcome] = useState('');
-  const [rationale, setRationale] = useState('');
+export function DecisionForm(props: DecisionFormProps) {
+  const { heading, submitLabel, accountId, initial = {}, componentOptions, labelOptions, quoteHelp } = props;
+  const [title, setTitle] = useState(initial.title ?? '');
+  const [outcome, setOutcome] = useState(initial.outcome ?? '');
+  const [rationale, setRationale] = useState(initial.rationale ?? '');
   const [alternatives, setAlternatives] = useState<Alternative[]>([EMPTY_ALTERNATIVE]);
   const [decidedOn, setDecidedOn] = useState(todayIso());
   const [owner, setOwner] = useState(accountId);
-  const [components, setComponents] = useState<Option[]>(toOptions(issue.components));
-  const [labels, setLabels] = useState<Option[]>(toOptions(issue.labels));
-  const [quote, setQuote] = useState('');
+  const [components, setComponents] = useState<Option[]>(toOptions(initial.components ?? []));
+  const [labels, setLabels] = useState<Option[]>(toOptions(initial.labels ?? []));
+  const [quote, setQuote] = useState(initial.quote ?? '');
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | undefined>();
   const [saving, setSaving] = useState(false);
@@ -67,18 +73,19 @@ export function LogDecisionForm({ issue, accountId, onSubmit, onSaved, onClose }
     setSaving(true);
     setFormError(undefined);
     try {
-      const result = await onSubmit({
+      const result = await props.onSubmit({
         title,
         outcome,
         rationale,
         alternatives,
         decidedOn,
         owner,
-        scope: { projectKeys: [issue.projectKey], components: fromOptions(components), labels: fromOptions(labels) },
+        components: components.map((o) => o.value),
+        labels: labels.map((o) => o.value),
         quote,
       });
       if (result.ok) {
-        onSaved(result.decision);
+        props.onSaved(result.decision);
         return;
       }
       setErrors(result.fieldErrors ?? {});
@@ -91,9 +98,9 @@ export function LogDecisionForm({ issue, accountId, onSubmit, onSaved, onClose }
   }
 
   return (
-    <Modal onClose={onClose} width="large" label="Log decision">
+    <Modal onClose={props.onClose} width="large" label={heading}>
       <ModalHeader>
-        <ModalTitle>Log decision on {issue.key}</ModalTitle>
+        <ModalTitle>{heading}</ModalTitle>
       </ModalHeader>
       <ModalBody>
         <Stack space="space.200">
@@ -102,6 +109,8 @@ export function LogDecisionForm({ issue, accountId, onSubmit, onSaved, onClose }
               <Text>{formError}</Text>
             </SectionMessage>
           ) : null}
+
+          {props.context}
 
           <Stack space="space.050">
             <Label labelFor="decision-title">
@@ -115,7 +124,11 @@ export function LogDecisionForm({ issue, accountId, onSubmit, onSaved, onClose }
               isInvalid={Boolean(errors.title)}
               onChange={(e) => setTitle(inputValue(e))}
             />
-            {errors.title ? <ErrorMessage>{errors.title}</ErrorMessage> : <HelperMessage>A short noun phrase, for example "Session storage in Postgres".</HelperMessage>}
+            {errors.title ? (
+              <ErrorMessage>{errors.title}</ErrorMessage>
+            ) : (
+              <HelperMessage>A short noun phrase, for example "Session storage in Postgres".</HelperMessage>
+            )}
           </Stack>
 
           <Stack space="space.050">
@@ -131,7 +144,11 @@ export function LogDecisionForm({ issue, accountId, onSubmit, onSaved, onClose }
               isInvalid={Boolean(errors.outcome)}
               onChange={(e) => setOutcome(inputValue(e))}
             />
-            {errors.outcome ? <ErrorMessage>{errors.outcome}</ErrorMessage> : <HelperMessage>One sentence: what was decided.</HelperMessage>}
+            {errors.outcome ? (
+              <ErrorMessage>{errors.outcome}</ErrorMessage>
+            ) : (
+              <HelperMessage>One sentence: what was decided.</HelperMessage>
+            )}
           </Stack>
 
           <Stack space="space.050">
@@ -147,7 +164,11 @@ export function LogDecisionForm({ issue, accountId, onSubmit, onSaved, onClose }
               isInvalid={Boolean(errors.rationale)}
               onChange={(e) => setRationale(inputValue(e))}
             />
-            {errors.rationale ? <ErrorMessage>{errors.rationale}</ErrorMessage> : <HelperMessage>Why this option won.</HelperMessage>}
+            {errors.rationale ? (
+              <ErrorMessage>{errors.rationale}</ErrorMessage>
+            ) : (
+              <HelperMessage>Why this option won.</HelperMessage>
+            )}
           </Stack>
 
           <Stack space="space.100">
@@ -183,7 +204,10 @@ export function LogDecisionForm({ issue, accountId, onSubmit, onSaved, onClose }
             {errors.alternatives ? <ErrorMessage>{errors.alternatives}</ErrorMessage> : null}
             {alternatives.length < LIMITS.alternatives ? (
               <Inline>
-                <Button appearance="subtle" onClick={() => setAlternatives((current) => [...current, EMPTY_ALTERNATIVE])}>
+                <Button
+                  appearance="subtle"
+                  onClick={() => setAlternatives((current) => [...current, EMPTY_ALTERNATIVE])}
+                >
                   Add alternative
                 </Button>
               </Inline>
@@ -217,32 +241,38 @@ export function LogDecisionForm({ issue, accountId, onSubmit, onSaved, onClose }
             </Stack>
           </Inline>
 
-          <Inline space="space.200" shouldWrap>
-            <Stack space="space.050" grow="fill">
-              <Label labelFor="decision-components">Components</Label>
-              <Select
-                id="decision-components"
-                isMulti
-                options={toOptions(issue.components)}
-                value={components}
-                onChange={(selected: Option[]) => setComponents(selected ?? [])}
-              />
-            </Stack>
-            <Stack space="space.050" grow="fill">
-              <Label labelFor="decision-labels">Labels</Label>
-              <Select
-                id="decision-labels"
-                isMulti
-                options={toOptions(issue.labels)}
-                value={labels}
-                onChange={(selected: Option[]) => setLabels(selected ?? [])}
-              />
-            </Stack>
-          </Inline>
+          {componentOptions.length > 0 || labelOptions.length > 0 ? (
+            <Inline space="space.200" shouldWrap>
+              {componentOptions.length > 0 ? (
+                <Stack space="space.050" grow="fill">
+                  <Label labelFor="decision-components">Components</Label>
+                  <Select
+                    id="decision-components"
+                    isMulti
+                    options={toOptions(componentOptions)}
+                    value={components}
+                    onChange={(selected: Option[]) => setComponents(selected ?? [])}
+                  />
+                </Stack>
+              ) : null}
+              {labelOptions.length > 0 ? (
+                <Stack space="space.050" grow="fill">
+                  <Label labelFor="decision-labels">Labels</Label>
+                  <Select
+                    id="decision-labels"
+                    isMulti
+                    options={toOptions(labelOptions)}
+                    value={labels}
+                    onChange={(selected: Option[]) => setLabels(selected ?? [])}
+                  />
+                </Stack>
+              ) : null}
+            </Inline>
+          ) : null}
           {errors.scope ? <ErrorMessage>{errors.scope}</ErrorMessage> : null}
 
           <Stack space="space.050">
-            <Label labelFor="decision-quote">Quote from the discussion</Label>
+            <Label labelFor="decision-quote">Quote from the source</Label>
             <TextArea
               id="decision-quote"
               value={quote}
@@ -254,17 +284,17 @@ export function LogDecisionForm({ issue, accountId, onSubmit, onSaved, onClose }
             {errors.sources ? (
               <ErrorMessage>{errors.sources}</ErrorMessage>
             ) : (
-              <HelperMessage>Optional. {issue.key} is saved as the source; paste the line where the call was made.</HelperMessage>
+              <HelperMessage>{quoteHelp}</HelperMessage>
             )}
           </Stack>
         </Stack>
       </ModalBody>
       <ModalFooter>
-        <Button appearance="subtle" onClick={onClose}>
+        <Button appearance="subtle" onClick={props.onClose}>
           Cancel
         </Button>
         <LoadingButton appearance="primary" isLoading={saving} onClick={submit}>
-          Log decision
+          {submitLabel}
         </LoadingButton>
       </ModalFooter>
     </Modal>

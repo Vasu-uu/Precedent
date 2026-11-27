@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import ForgeReconciler, {
   Button,
   EmptyState,
+  Heading,
   Inline,
   ModalTransition,
   SectionMessage,
@@ -13,10 +14,13 @@ import ForgeReconciler, {
 import { makeInvoke } from '@forge/bridge';
 import type { Decision } from '../../domain/decision';
 import type { IssuePanelApi, IssuePanelData } from '../../shared/api';
+import { DecisionForm } from '../components/DecisionForm';
 import { DecisionSummary } from '../components/DecisionSummary';
-import { LogDecisionForm } from '../components/LogDecisionForm';
+import { ReviewQueue } from '../components/ReviewQueue';
+import { reviewActions } from '../reviewActions';
 
 const invoke = makeInvoke<IssuePanelApi>();
+const review = reviewActions(invoke);
 
 type LoadState = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready'; data: IssuePanelData };
 
@@ -47,29 +51,50 @@ function IssuePanel() {
       <SectionMessage
         appearance="error"
         title="Couldn't load decisions"
-        actions={[<SectionMessageAction key="retry" onClick={refresh}>Try again</SectionMessageAction>]}
+        actions={[
+          <SectionMessageAction key="retry" onClick={refresh}>
+            Try again
+          </SectionMessageAction>,
+        ]}
       >
         <Text>{load.message}</Text>
       </SectionMessage>
     );
   }
 
-  const { issue, decisions, accountId } = load.data;
+  const { issue, decisions, candidates, accountId } = load.data;
+  const update = (change: Partial<IssuePanelData>) => setLoad({ kind: 'ready', data: { ...load.data, ...change } });
 
-  const onSaved = (decision: Decision) => {
+  const onLogged = (decision: Decision) => {
     setFormOpen(false);
     setJustLogged(decision.key);
-    setLoad({ kind: 'ready', data: { ...load.data, decisions: [decision, ...decisions] } });
+    update({ decisions: [decision, ...decisions] });
   };
 
   const logButton = (
-    <Button appearance="primary" onClick={() => setFormOpen(true)}>
+    <Button appearance={candidates.length > 0 ? 'default' : 'primary'} onClick={() => setFormOpen(true)}>
       Log decision
     </Button>
   );
 
   return (
-    <Stack space="space.200">
+    <Stack space="space.300">
+      {candidates.length > 0 ? (
+        <Stack space="space.100">
+          <Heading as="h3" size="xsmall">
+            {candidates.length === 1 ? 'A comment here reads like a decision' : 'Comments here read like decisions'}
+          </Heading>
+          <ReviewQueue
+            candidates={candidates}
+            accountId={accountId}
+            actions={review}
+            onChange={(next, confirmed) =>
+              update({ candidates: next, ...(confirmed ? { decisions: [confirmed, ...decisions] } : {}) })
+            }
+          />
+        </Stack>
+      ) : null}
+
       {justLogged ? (
         <SectionMessage appearance="success">
           <Text>{justLogged} is in the decision log.</Text>
@@ -93,11 +118,16 @@ function IssuePanel() {
 
       <ModalTransition>
         {formOpen ? (
-          <LogDecisionForm
-            issue={issue}
+          <DecisionForm
+            heading={`Log decision on ${issue.key}`}
+            submitLabel="Log decision"
             accountId={accountId}
-            onSubmit={(payload) => invoke('logDecision', payload)}
-            onSaved={onSaved}
+            initial={{ components: issue.components, labels: issue.labels }}
+            componentOptions={issue.components}
+            labelOptions={issue.labels}
+            quoteHelp={`Optional. ${issue.key} is saved as the source; paste the line where the call was made.`}
+            onSubmit={(values) => invoke('logDecision', values)}
+            onSaved={onLogged}
             onClose={() => setFormOpen(false)}
           />
         ) : null}

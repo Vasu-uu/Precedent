@@ -1,9 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import ForgeReconciler, {
+import {
   Button,
   DynamicTable,
   EmptyState,
-  Heading,
   Inline,
   Label,
   ModalTransition,
@@ -47,7 +46,8 @@ const modalActions: DecisionModalActions = {
   reverse: (key) => invoke('reverseDecision', { key }),
 };
 
-function ProjectPage() {
+/** `refreshKey` changes when something outside the tab, such as a confirmed candidate, adds a decision. */
+export function DecisionLogTab({ refreshKey }: { refreshKey: number }) {
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState<StatusOption>(ALL_STATUSES);
   const [list, setList] = useState<ListState>({ kind: 'loading' });
@@ -75,7 +75,7 @@ function ProjectPage() {
       current = false;
       clearTimeout(timer);
     };
-  }, [query, status, reloadToken]);
+  }, [query, status, reloadToken, refreshKey]);
 
   const filtered = query.trim().length > 0 || status.value !== 'all';
 
@@ -127,10 +127,6 @@ function ProjectPage() {
 
   return (
     <Stack space="space.300">
-      <Heading as="h1" size="large">
-        Decision log
-      </Heading>
-
       <Inline space="space.200" alignBlock="end" shouldWrap>
         <Stack space="space.050" grow="fill">
           <Label labelFor="decision-search">Search decisions</Label>
@@ -201,8 +197,3 @@ function ProjectPage() {
   );
 }
 
-ForgeReconciler.render(
-  <React.StrictMode>
-    <ProjectPage />
-  </React.StrictMode>,
-);
