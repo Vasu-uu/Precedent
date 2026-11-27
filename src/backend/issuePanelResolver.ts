@@ -27,7 +27,7 @@ export const handler = makeResolver<IssuePanelApi>({
         forgeDecisionRepository().listForTarget(issue.key),
         forgeCandidateRepository().listOpenForSource(issue.key),
       ]);
-      const related = await relatedDecisionsForPanel(issue.key, decisions.map((d) => d.key));
+      const related = await relatedDecisionsForPanel(issue.key, issue.projectKey, decisions.map((d) => d.key));
       return {
         ok: true,
         data: { issue, decisions, related, candidates, accountId: String(request.context.accountId) },

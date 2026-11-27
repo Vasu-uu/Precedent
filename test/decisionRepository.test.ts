@@ -114,6 +114,24 @@ describe('decisionRepository', () => {
   });
 });
 
+describe('decisionRepository change hook', () => {
+  it('reports creates and status changes so hints can be refreshed', async () => {
+    const changed: string[] = [];
+    const repo = createDecisionRepository({
+      decisions: inMemoryEntityStore<StoredDecision>(DECISION_INDEXES),
+      links: inMemoryEntityStore<DecisionLink>(DECISION_LINK_INDEXES),
+      sequence: inMemoryCounterStore(),
+      now: () => 1,
+      onChanged: async (d) => {
+        changed.push(`${d.key}:${d.status}`);
+      },
+    });
+    await repo.create(sessionStorageDecision(), { confirmedBy: ACTOR, createdFrom: 'manual' });
+    await repo.reverse('DEC-1', ACTOR);
+    expect(changed).toEqual(['DEC-1:accepted', 'DEC-1:reversed']);
+  });
+});
+
 describe('linkTargets', () => {
   it('links Jira and Confluence sources and ignores the rest', () => {
     expect(

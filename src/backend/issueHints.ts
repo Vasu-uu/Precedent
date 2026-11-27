@@ -1,7 +1,7 @@
 import type { Decision } from '../domain/decision';
 import { relatedDecisions } from '../ranking/relatedDecisions';
 import { forgeDecisionRepository } from '../storage/forgeDecisionRepository';
-import { readIssueHint, writeIssueHint } from '../storage/issueHints';
+import { readDecisionsChangedAt, readIssueHint, writeIssueHint } from '../storage/issueHints';
 import { fetchIssueDetail, type IssueDetail } from './issueDetail';
 
 async function computeHint(issue: IssueDetail): Promise<string[]> {
@@ -36,13 +36,17 @@ export async function onIssueChanged(event: IssueEvent): Promise<void> {
 }
 
 /**
- * Related decisions for the issue panel. Uses the stored hint when there is one, and computes it
- * for issues that haven't changed since Precedent was installed. Decisions that were superseded,
- * reversed or linked since the hint was stored are dropped.
+ * Related decisions for the issue panel. Uses the stored hint while it is newer than the project's
+ * last decision change; otherwise recomputes it, so an issue created before a decision was logged
+ * still finds it. Decisions that are no longer accepted, or are linked to the issue, are dropped.
  */
-export async function relatedDecisionsForPanel(issueKey: string, linkedKeys: string[]): Promise<Decision[]> {
-  const hint = await readIssueHint(issueKey);
-  let keys = hint?.relatedDecisionKeys;
+export async function relatedDecisionsForPanel(
+  issueKey: string,
+  projectKey: string,
+  linkedKeys: string[],
+): Promise<Decision[]> {
+  const [hint, changedAt] = await Promise.all([readIssueHint(issueKey), readDecisionsChangedAt(projectKey)]);
+  let keys = hint && hint.computedAt >= changedAt ? hint.relatedDecisionKeys : undefined;
   if (!keys) {
     const issue = await fetchIssueDetail('user', issueKey);
     keys = issue ? await computeHint(issue) : [];

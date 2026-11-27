@@ -30,6 +30,8 @@ export interface DecisionRepositoryDeps {
   links: EntityStore<DecisionLink>;
   sequence: CounterStore;
   now: () => number;
+  /** Called after a decision is created or changes status, so cached hints can tell they're stale. */
+  onChanged?: (decision: Decision) => Promise<void>;
 }
 
 const MAX_KEY_ATTEMPTS = 50;
@@ -69,7 +71,7 @@ function linkKey(targetRef: string, key: string): string {
 }
 
 export function createDecisionRepository(deps: DecisionRepositoryDeps) {
-  const { decisions, links, sequence, now } = deps;
+  const { decisions, links, sequence, now, onChanged } = deps;
 
   async function load(key: string): Promise<Decision> {
     const stored = DECISION_KEY_PATTERN.test(key) ? await decisions.get(key) : undefined;
@@ -95,6 +97,7 @@ export function createDecisionRepository(deps: DecisionRepositoryDeps) {
 
   async function save(decision: Decision): Promise<Decision> {
     await decisions.put(decision.key, toStored(decision));
+    await onChanged?.(decision);
     return decision;
   }
 
@@ -139,6 +142,7 @@ export function createDecisionRepository(deps: DecisionRepositoryDeps) {
           for (const targetRef of linkTargets(decision)) {
             await links.put(linkKey(targetRef, decision.key), { targetRef, decisionKey: decision.key });
           }
+          await onChanged?.(decision);
           return decision;
         }
       }

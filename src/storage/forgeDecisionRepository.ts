@@ -6,6 +6,7 @@ import {
   type DecisionLink,
   type StoredDecision,
 } from './entities';
+import { markDecisionsChanged } from './issueHints';
 import { kvsCounterStore, kvsEntityStore } from './kvsEntityStore';
 
 export function forgeDecisionRepository(): DecisionRepository {
@@ -14,5 +15,8 @@ export function forgeDecisionRepository(): DecisionRepository {
     links: kvsEntityStore<DecisionLink>(DECISION_LINK_ENTITY),
     sequence: kvsCounterStore(DECISION_SEQUENCE_KEY),
     now: Date.now,
+    onChanged: async (decision) => {
+      await Promise.all(decision.scope.projectKeys.map(markDecisionsChanged));
+    },
   });
 }
