@@ -2,6 +2,24 @@
 
 Things we found while building Precedent that differ from the original brief, or that shape later phases. Newest first.
 
+## 2026-11-27: Phase 2 detection and review
+
+**Comment text comes from REST, not the event.** The events reference doesn't show the comment object's fields, so the trigger takes only the issue key and comment id from the event and reads the comment with `GET /rest/api/2/issue/{key}/comment/{id}`. API v2 returns wiki markup, which is simpler to turn into text than ADF. Quoted blocks and code are dropped before scoring, because a quote is someone else's words. If the event turns out to carry different field names, the handler logs a warning instead of failing.
+
+**Restricted sources are never queued.** The review queue is visible to everyone who can browse the project. Comments with a visibility restriction and pages with read restrictions are skipped, so their text can't leak into the queue.
+
+**Confluence pages queue on the Jira project with the same key as their space.** The queue lives on the Jira project page, and a Confluence space has no built-in link to a Jira project. Pages in spaces without a matching project key are ignored. For pages to be scanned at all, the app has to be installed on Confluence as well as Jira.
+
+**One candidate per comment or page, and reviews stick.** A candidate's id is the comment or page id, so an edit updates the same candidate instead of adding another. An edit that removes the decision language removes an open candidate. A deleted comment does the same. A dismissed or confirmed candidate is never reopened or overwritten by later edits. For long pages, only the strongest passage is queued.
+
+**Known gap: two reviewers confirming the same candidate at the same moment could create two decisions.** Both pass the "still open" check before either marks it confirmed. KVS transactions with conditions could close this; not worth the complexity until it happens.
+
+**Not handled yet: trashed pages.** The trashed-page event needs `write:confluence-content`, which Precedent doesn't otherwise need. A candidate from a page that is later trashed stays in the queue until someone dismisses it.
+
+**Scopes to confirm at first deploy.** The docs didn't name the exact scopes for the Confluence v2 page endpoint or the v1 restrictions endpoint. The manifest declares `read:confluence-content.summary`, `read:confluence-content.all` and `read:page:confluence`; `forge lint` will say if any are wrong or missing.
+
+**Events can take up to 3 minutes to arrive**, so a new comment won't show in the queue straight away.
+
 ## 2026-11-27: Phase 1 storage and permissions
 
 **Staying on KVS custom entities, not Forge SQL.** Project listing and status filtering map directly onto two partitioned indexes (`by-project`, `by-project-status`, both ranged on `updatedAt`). Search loads up to 500 decisions for a project and ranks them in memory with BM25, which is fast at that size and keeps one code path for the project page, the issue hints and the agent. If a project ever passes 500 decisions, the page says so and search covers only the 500 most recently updated. Revisit with Forge SQL if that limit becomes real.

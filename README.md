@@ -10,9 +10,11 @@ Early development. Built so far, but not yet tested on a live site:
 
 - A **Decisions** panel on Jira issues. It lists decisions linked to the issue, and **Log decision** records a new one with its outcome, rationale, rejected alternatives, owner, date and scope. The issue is always saved as the source.
 - A **Decisions** page in each Jira project. It lists the project's decisions newest first, with search and a status filter. Opening a decision shows its full record. From there you can mark it superseded (pointing to the decision that replaced it) or reversed.
+- **Candidate detection.** When a Jira comment, or a Confluence page in a space whose key matches a Jira project, reads like a decision ("we decided", "let's go with ... because ..."), it goes into a review queue. Detection is rule-based, with no language model, and tuned to flag fewer, surer passages. Questions, hedges and scheduling chatter are scored down. The rules are in `src/detection/decisionPhrases.ts`.
+- **Review queue.** A **Needs review** tab on the project page, and a notice in the issue panel when one of the issue's comments was flagged. Each candidate shows the passage with the matched phrase in bold. **Confirm** opens the decision form, prefilled from the passage. **Dismiss** removes it, with undo. Nothing enters the log without a person confirming it.
 - A **Precedent** Rovo agent with its prompt in place. It has no actions yet, so it can't look anything up.
 
-Candidate detection, the review queue, agent actions, MCP tools, the Confluence byline and the Teamwork Graph integration are not built yet.
+Agent actions, MCP tools, the Confluence byline, related-decision hints and the Teamwork Graph integration are not built yet.
 
 ## Development setup
 
