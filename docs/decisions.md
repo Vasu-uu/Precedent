@@ -2,6 +2,30 @@
 
 Things we found while building Precedent that differ from the original brief, or that shape later phases. Newest first.
 
+## 2026-11-27: Phase 3 agent, MCP and graph
+
+**All four actions are `GET` and run as the asking user.** Each action checks project visibility with `asUser()` before returning a decision, because decisions live in app storage, outside Jira permissions. The docs don't say whether `asUser()` works inside a Rovo action; if it doesn't, the actions return a clear error instead of data, and this needs a rethink at first deploy.
+
+**Actions return data, never throw.** Errors come back as `{ error }` and the prompt tells the agent to relay them. An empty site comes back as a message saying no decisions are recorded, or that the chat is running outside the site where Precedent is installed. That covers the stateless case where Rovo runs an action from another context.
+
+**"Found" versus "nearby" is decided in code, not by the agent.** `find-decisions` splits results into `matches` (sharing at least two distinct words with the question) and `nearby` (weaker overlap), and adds a message when there are no matches. The agent can't present a one-word overlap as an answer.
+
+**Teamwork Graph covers pull requests and deployments only.** The curated queries have no field for Confluence pages, builds or people linked to a work item, so those always come from Jira: issue links, remote links, assignee and reporter. Builds are not shown. The graph is called as the user, as the docs require.
+
+**The graph query's node fields are unverified.** The curated field names (`jiraWorkItemLinkedExternalPullRequests`, `jiraWorkItemLinkedExternalDeployments`) are documented. The fields inside `ExternalPullRequest` and `ExternalDeployment` are a best guess, kept in `src/backend/teamworkGraphQuery.ts`, and must be checked in the schema explorer on first deploy. Any error or failed call falls back to Jira links, with a note saying so. An empty graph result also adds a note, because a missing scope returns empty rather than failing.
+
+**The Jira remote links response shape is from memory.** The REST reference page couldn't be read. The parser is defensive and treats any link with `/wiki/` in its URL as a Confluence page.
+
+**Related decisions need real overlap.** A decision counts as related to an issue when it shares at least three distinct words, or two plus a matching component or label. Only accepted decisions qualify, and ones already linked to the issue are left out. The panel calls them "related", never "conflicting".
+
+**Hints are stored per issue and computed lazily.** Issue create and update events refresh a stored hint. Issues that haven't changed since install get one computed the first time their panel opens. Hints aren't refreshed when a new decision is logged, so a new decision shows up on an existing issue only after the issue is next edited. That's acceptable for now; a scheduled refresh can come later.
+
+**"Check for conflict" uses `rovo.open` and is hidden when Rovo is off.** The docs don't say whether the prompt is sent or only prefilled, or whether the user must enable the agent first. The button shows a hint about enabling the agent if opening fails.
+
+**Confluence byline files decisions under the Jira project matching the space key.** Same rule as page detection. Where no such project is visible to the user, the byline explains that and offers no form.
+
+**`app.rovo` metadata is in place now**, ahead of the January 5, 2027 requirement for apps that define `rovo:mcp`.
+
 ## 2026-11-27: Phase 2 detection and review
 
 **Comment text comes from REST, not the event.** The events reference doesn't show the comment object's fields, so the trigger takes only the issue key and comment id from the event and reads the comment with `GET /rest/api/2/issue/{key}/comment/{id}`. API v2 returns wiki markup, which is simpler to turn into text than ADF. Quoted blocks and code are dropped before scoring, because a quote is someone else's words. If the event turns out to carry different field names, the handler logs a warning instead of failing.
