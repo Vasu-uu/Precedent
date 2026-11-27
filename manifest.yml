@@ -38,6 +38,89 @@ modules:
       conversationStarters:
         - Why did we move sessions to Postgres?
         - Have we decided anything about API pagination?
+        - Does this issue go against any recorded decision?
+      followUpPrompt: >
+        Suggest at most two short follow-ups that build on the last answer and that the actions can
+        answer, for example "Show the alternatives that were rejected" or "What work is linked to DEC-14?".
+      actions:
+        - find-decisions
+        - get-decision
+        - check-conflicts
+        - related-work
+  action:
+    - key: find-decisions
+      name: Find decisions
+      function: find-decisions
+      actionVerb: GET
+      description: >
+        Searches the decision log for recorded decisions that match a question, for example "why did
+        we move sessions to Postgres". Returns ranked matches with outcome, rationale, status, date,
+        owner and source links, plus nearby decisions that only partly match.
+      inputs:
+        query:
+          title: Query
+          type: string
+          required: true
+          description: A few words describing the decision, taken from the user's question.
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: Jira project key to limit the search to, for example MER. Leave empty to search every project.
+        status:
+          title: Status
+          type: string
+          required: false
+          description: Limit to accepted, superseded or reversed decisions. Leave empty for all.
+    - key: get-decision
+      name: Get decision
+      function: get-decision
+      actionVerb: GET
+      description: >
+        Returns one decision in full, including rejected alternatives, scope, every source with its
+        quote, and the decision that replaced it if it was superseded.
+      inputs:
+        key:
+          title: Decision key
+          type: string
+          required: true
+          description: The decision key, for example DEC-14.
+    - key: check-conflicts
+      name: Check for conflicts
+      function: check-conflicts
+      actionVerb: GET
+      description: >
+        Returns a Jira issue's summary and description together with the accepted decisions whose
+        wording overlaps it, so you can judge whether the issue contradicts, depends on, or only
+        resembles each decision.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: The Jira issue key, for example MER-128. Leave empty to use the issue the chat was opened from.
+    - key: related-work
+      name: Find related work
+      function: related-work
+      actionVerb: GET
+      description: >
+        Lists work linked to a Jira issue or a decision: pull requests and deployments from the
+        Teamwork Graph, plus Confluence pages, linked issues and people from Jira. Says which
+        source each item came from.
+      inputs:
+        key:
+          title: Issue or decision key
+          type: string
+          required: false
+          description: A Jira issue key such as MER-128 or a decision key such as DEC-14. Leave empty to use the current issue.
+  rovo:mcp:
+    - key: precedent-mcp
+      name: Precedent decision log
+      tools:
+        - find-decisions
+        - get-decision
+        - check-conflicts
+        - related-work
   function:
     - key: issue-panel-resolver
       handler: backend/issuePanelResolver.handler
@@ -47,6 +130,14 @@ modules:
       handler: backend/detectionTriggers.onJiraComment
     - key: detect-in-confluence-page
       handler: backend/detectionTriggers.onConfluencePage
+    - key: find-decisions
+      handler: actions/agentActions.findDecisions
+    - key: get-decision
+      handler: actions/agentActions.getDecision
+    - key: check-conflicts
+      handler: actions/agentActions.checkConflicts
+    - key: related-work
+      handler: actions/agentActions.relatedWork
 resources:
   - key: issue-panel
     path: src/frontend/issuePanel/index.tsx
@@ -59,6 +150,10 @@ resources:
 permissions:
   scopes:
     - read:jira-work
+    - read:jira-user
+    - read:graph:issue:jira
+    - read:graph:pull-request:external
+    - read:graph:deployment:external
     - read:confluence-content.summary
     - read:confluence-content.all
     - read:page:confluence
@@ -66,6 +161,13 @@ permissions:
 app:
   runtime:
     name: nodejs24.x
+  rovo:
+    tag: prcdnt
+    description: Decision log for Jira and Confluence that answers why things were decided, with sources.
+    keywords:
+      - decisions
+      - adr
+      - decision-log
   storage:
     entities:
       # Names and indexes must match src/storage/entities.ts.

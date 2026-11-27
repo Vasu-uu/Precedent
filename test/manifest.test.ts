@@ -88,3 +88,26 @@ describe('manifest modules', () => {
     }
   });
 });
+
+describe('manifest Rovo modules', () => {
+  const actions: Array<{ key: string; actionVerb: string; function: string }> = manifest.modules.action;
+  const actionKeys = actions.map((a) => a.key);
+
+  it('keeps every agent action read-only, since only GET actions run reliably from chat and automation', () => {
+    for (const action of actions) expect(action.actionVerb, action.key).toBe('GET');
+  });
+
+  it('lists only defined actions on the agent and the MCP server', () => {
+    for (const key of manifest.modules['rovo:agent'][0].actions) expect(actionKeys).toContain(key);
+    for (const key of manifest.modules['rovo:mcp'][0].tools) expect(actionKeys).toContain(key);
+  });
+
+  it('stays within the app.rovo limits required alongside rovo:mcp', () => {
+    const rovo = manifest.app.rovo;
+    expect(rovo.tag.length).toBeLessThanOrEqual(8);
+    expect(rovo.description.length).toBeLessThanOrEqual(100);
+    expect(rovo.keywords.join('').length).toBeLessThanOrEqual(50);
+    expect(manifest.modules['rovo:agent'][0].name.length).toBeLessThanOrEqual(30);
+    expect(manifest.modules['rovo:mcp'][0].name.length).toBeLessThanOrEqual(30);
+  });
+});
