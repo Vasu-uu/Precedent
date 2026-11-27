@@ -1,0 +1,27 @@
+{
+  "name": "precedent-forge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Forge app for Jira and Confluence that keeps a decision log, answers \"why did we do it this way?\" with cited sources, and flags new work that contradicts past decisions.",
+  "license": "MIT",
+  "engines": {
+    "node": "^22.23.4 || ^24.22.1"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "lint:manifest": "forge lint"
+  },
+  "dependencies": {
+    "@forge/bridge": "^7.4.0",
+    "@forge/react": "^12.6.0",
+    "@forge/resolver": "^2.0.2",
+    "react": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^18.3.0",
+    "typescript": "~5.9.3",
+    "vitest": "^5.1.2"
+  }
+}
