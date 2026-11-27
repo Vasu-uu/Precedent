@@ -1,0 +1,33 @@
+modules:
+  jira:issuePanel:
+    - key: precedent-issue-panel
+      resource: issue-panel
+      resolver:
+        function: issue-panel-resolver
+      render: native
+      title: Decisions
+      icon: resource:icons;decision.svg
+  rovo:agent:
+    - key: precedent-agent
+      name: Precedent
+      description: Answers why your team decided something, using the Precedent decision log and citing its sources.
+      prompt: resource:agent-prompt;prompt.txt
+      conversationStarters:
+        - Why did we move sessions to Postgres?
+        - Have we decided anything about API pagination?
+  function:
+    - key: issue-panel-resolver
+      handler: backend/issuePanelResolver.handler
+resources:
+  - key: issue-panel
+    path: src/frontend/issuePanel/index.tsx
+  - key: icons
+    path: resource/icons
+  - key: agent-prompt
+    path: resource/agent
+permissions:
+  scopes:
+    - read:jira-work
+app:
+  runtime:
+    name: nodejs24.x
