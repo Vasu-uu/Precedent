@@ -1,5 +1,12 @@
 import type { CounterStore, EntityStore, IndexQuery } from '../../src/storage/entityStore';
 
+// Forge's documented key format; the in-memory store rejects anything Forge would.
+const FORGE_KEY_PATTERN = /^(?!\s+$)[a-zA-Z0-9:._\s\-#]{1,500}$/;
+
+function assertForgeKey(key: string): void {
+  if (!FORGE_KEY_PATTERN.test(key)) throw new Error(`Invalid storage key: ${key}`);
+}
+
 interface IndexDefinition {
   name: string;
   partition: readonly string[];
@@ -22,11 +29,13 @@ export function inMemoryEntityStore<T extends object>(
         return value === undefined ? [] : [{ key, value: structuredClone(value) }];
       }),
     async create(key, value) {
+      assertForgeKey(key);
       if (records.has(key)) return false;
       records.set(key, structuredClone(value));
       return true;
     },
     put: async (key, value) => {
+      assertForgeKey(key);
       records.set(key, structuredClone(value));
     },
     delete: async (key) => {

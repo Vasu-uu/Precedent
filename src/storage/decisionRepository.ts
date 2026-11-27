@@ -65,7 +65,7 @@ export function linkTargets(decision: Pick<DecisionInput, 'sources'>): string[] 
 }
 
 function linkKey(targetRef: string, key: string): string {
-  return `${targetRef}|${key}`;
+  return `${targetRef}#${key}`;
 }
 
 export function createDecisionRepository(deps: DecisionRepositoryDeps) {
