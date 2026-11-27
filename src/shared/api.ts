@@ -44,6 +44,8 @@ export type CandidateReviewApi = {
 export interface IssuePanelData {
   issue: IssueSummary;
   decisions: Decision[];
+  /** Accepted decisions whose wording overlaps the issue. Never presented as conflicts. */
+  related: Decision[];
   candidates: Candidate[];
   accountId: string;
 }

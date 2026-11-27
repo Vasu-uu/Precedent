@@ -23,6 +23,13 @@ modules:
         - avi:jira:deleted:comment
       filter:
         ignoreSelf: true
+    - key: refresh-related-decisions
+      function: refresh-related-decisions
+      events:
+        - avi:jira:created:issue
+        - avi:jira:updated:issue
+      filter:
+        ignoreSelf: true
     - key: detect-in-confluence-pages
       function: detect-in-confluence-page
       events:
@@ -130,6 +137,8 @@ modules:
       handler: backend/detectionTriggers.onJiraComment
     - key: detect-in-confluence-page
       handler: backend/detectionTriggers.onConfluencePage
+    - key: refresh-related-decisions
+      handler: backend/issueHints.onIssueChanged
     - key: find-decisions
       handler: actions/agentActions.findDecisions
     - key: get-decision

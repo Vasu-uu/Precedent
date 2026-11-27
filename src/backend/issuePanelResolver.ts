@@ -4,6 +4,7 @@ import { forgeCandidateRepository } from '../storage/forgeCandidateRepository';
 import { forgeDecisionRepository } from '../storage/forgeDecisionRepository';
 import { buildDecisionInput } from './buildDecisionInput';
 import { candidateReviewHandlers } from './candidateReview';
+import { relatedDecisionsForPanel } from './issueHints';
 import { fetchIssueAsUser } from './jiraAccess';
 import { toFailure } from './resolverFailure';
 
@@ -26,9 +27,10 @@ export const handler = makeResolver<IssuePanelApi>({
         forgeDecisionRepository().listForTarget(issue.key),
         forgeCandidateRepository().listOpenForSource(issue.key),
       ]);
+      const related = await relatedDecisionsForPanel(issue.key, decisions.map((d) => d.key));
       return {
         ok: true,
-        data: { issue, decisions, candidates, accountId: String(request.context.accountId) },
+        data: { issue, decisions, related, candidates, accountId: String(request.context.accountId) },
       };
     } catch (error) {
       return toFailure(error, "Couldn't load decisions for this issue. Reload the issue to try again.");

@@ -16,6 +16,7 @@ import type { Decision } from '../../domain/decision';
 import type { IssuePanelApi, IssuePanelData } from '../../shared/api';
 import { DecisionForm } from '../components/DecisionForm';
 import { DecisionSummary } from '../components/DecisionSummary';
+import { RelatedDecisions } from '../components/RelatedDecisions';
 import { ReviewQueue } from '../components/ReviewQueue';
 import { reviewActions } from '../reviewActions';
 
@@ -62,13 +63,13 @@ function IssuePanel() {
     );
   }
 
-  const { issue, decisions, candidates, accountId } = load.data;
+  const { issue, decisions, related, candidates, accountId } = load.data;
   const update = (change: Partial<IssuePanelData>) => setLoad({ kind: 'ready', data: { ...load.data, ...change } });
 
   const onLogged = (decision: Decision) => {
     setFormOpen(false);
     setJustLogged(decision.key);
-    update({ decisions: [decision, ...decisions] });
+    update({ decisions: [decision, ...decisions], related: related.filter((d) => d.key !== decision.key) });
   };
 
   const logButton = (
@@ -115,6 +116,8 @@ function IssuePanel() {
           <Inline>{logButton}</Inline>
         </Stack>
       )}
+
+      {related.length > 0 ? <RelatedDecisions issueKey={issue.key} decisions={related} /> : null}
 
       <ModalTransition>
         {formOpen ? (
