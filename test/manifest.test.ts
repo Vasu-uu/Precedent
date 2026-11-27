@@ -1,0 +1,72 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
+import type { StoredDecision, DecisionLink } from '../src/storage/entities';
+import {
+  DECISION_ENTITY,
+  DECISION_INDEXES,
+  DECISION_LINK_ENTITY,
+  DECISION_LINK_INDEXES,
+} from '../src/storage/entities';
+
+interface ManifestEntity {
+  name: string;
+  attributes: Record<string, { type: string }>;
+  indexes: Array<{ name: string; partition?: string[]; range?: string[] }>;
+}
+
+const manifest = parse(readFileSync(join(__dirname, '..', 'manifest.yml'), 'utf8'));
+const entities: ManifestEntity[] = manifest.app.storage.entities;
+const entity = (name: string) => entities.find((e) => e.name === name);
+
+// Every stored field, so a new field can't ship without a manifest attribute.
+const DECISION_FIELDS: Record<keyof StoredDecision, true> = {
+  projectKey: true, status: true, title: true, outcome: true, rationale: true, alternatives: true,
+  decidedOn: true, owner: true, confirmedBy: true, scope: true, sources: true, supersededBy: true,
+  createdFrom: true, createdAt: true, updatedAt: true, statusChangedAt: true, statusChangedBy: true,
+};
+const LINK_FIELDS: Record<keyof DecisionLink, true> = { targetRef: true, decisionKey: true };
+
+describe('manifest storage entities', () => {
+  it.each([
+    [DECISION_ENTITY, DECISION_FIELDS, DECISION_INDEXES],
+    [DECISION_LINK_ENTITY, LINK_FIELDS, DECISION_LINK_INDEXES],
+  ] as const)('%s matches src/storage/entities.ts', (name, fields, indexes) => {
+    const declared = entity(name);
+    expect(declared).toBeDefined();
+    expect(Object.keys(declared!.attributes).sort()).toEqual(Object.keys(fields).sort());
+    for (const index of Object.values(indexes)) {
+      expect(declared!.indexes).toContainEqual({
+        name: index.name,
+        partition: [...index.partition],
+        range: [index.range],
+      });
+    }
+  });
+
+  it('stores timestamps as float, since entity integers are 32-bit', () => {
+    const attributes = entity(DECISION_ENTITY)!.attributes;
+    for (const field of ['createdAt', 'updatedAt', 'statusChangedAt']) {
+      expect(attributes[field]?.type).toBe('float');
+    }
+  });
+
+  it('never indexes an attribute of type any', () => {
+    for (const declared of entities) {
+      for (const index of declared.indexes) {
+        for (const attribute of [...(index.partition ?? []), ...(index.range ?? [])]) {
+          expect(declared.attributes[attribute]?.type).not.toBe('any');
+        }
+      }
+    }
+  });
+});
+
+describe('manifest modules', () => {
+  it('points every resolver at a function that exists', () => {
+    const functionKeys = new Set(manifest.modules.function.map((f: { key: string }) => f.key));
+    const uiModules = [...manifest.modules['jira:issuePanel'], ...manifest.modules['jira:projectPage']];
+    for (const module of uiModules) expect(functionKeys).toContain(module.resolver.function);
+  });
+});

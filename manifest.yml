@@ -7,6 +7,14 @@ modules:
       render: native
       title: Decisions
       icon: resource:icons;decision.svg
+  jira:projectPage:
+    - key: precedent-project-page
+      resource: project-page
+      resolver:
+        function: project-page-resolver
+      render: native
+      title: Decisions
+      icon: resource:icons;decision.svg
   rovo:agent:
     - key: precedent-agent
       name: Precedent
@@ -18,9 +26,13 @@ modules:
   function:
     - key: issue-panel-resolver
       handler: backend/issuePanelResolver.handler
+    - key: project-page-resolver
+      handler: backend/projectPageResolver.handler
 resources:
   - key: issue-panel
     path: src/frontend/issuePanel/index.tsx
+  - key: project-page
+    path: src/frontend/projectPage/index.tsx
   - key: icons
     path: resource/icons
   - key: agent-prompt
@@ -28,6 +40,71 @@ resources:
 permissions:
   scopes:
     - read:jira-work
+    - storage:app
 app:
   runtime:
     name: nodejs24.x
+  storage:
+    entities:
+      # Names and indexes must match src/storage/entities.ts.
+      # Timestamps are float because entity integers are 32-bit.
+      - name: decision
+        attributes:
+          projectKey:
+            type: string
+          status:
+            type: string
+          title:
+            type: string
+          outcome:
+            type: string
+          rationale:
+            type: string
+          alternatives:
+            type: any
+          decidedOn:
+            type: string
+          owner:
+            type: string
+          confirmedBy:
+            type: string
+          scope:
+            type: any
+          sources:
+            type: any
+          supersededBy:
+            type: string
+          createdFrom:
+            type: string
+          createdAt:
+            type: float
+          updatedAt:
+            type: float
+          statusChangedAt:
+            type: float
+          statusChangedBy:
+            type: string
+        indexes:
+          - name: by-project
+            partition:
+              - projectKey
+            range:
+              - updatedAt
+          - name: by-project-status
+            partition:
+              - projectKey
+              - status
+            range:
+              - updatedAt
+      - name: decision-link
+        attributes:
+          targetRef:
+            type: string
+          decisionKey:
+            type: string
+        indexes:
+          - name: by-target
+            partition:
+              - targetRef
+            range:
+              - decisionKey
