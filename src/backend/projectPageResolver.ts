@@ -3,7 +3,9 @@ import { DECISION_STATUSES, type Decision, type DecisionStatus } from '../domain
 import { rankDecisions } from '../ranking/rankDecisions';
 import type { ProjectPageApi } from '../shared/api';
 import { MAX_PROJECT_DECISIONS } from '../storage/decisionRepository';
+import { forgeCandidateRepository } from '../storage/forgeCandidateRepository';
 import { forgeDecisionRepository } from '../storage/forgeDecisionRepository';
+import { candidateReviewHandlers } from './candidateReview';
 import { AccessError, assertProjectAccess } from './jiraAccess';
 import { toFailure } from './resolverFailure';
 
@@ -28,6 +30,17 @@ async function loadInProject(key: unknown, projectKey: string): Promise<Decision
 }
 
 export const handler = makeResolver<ProjectPageApi>({
+  ...candidateReviewHandlers(async (request, candidate) => candidate.projectKey === (await projectKeyFrom(request))),
+
+  async listCandidates(request) {
+    try {
+      const projectKey = await projectKeyFrom(request);
+      return { ok: true, candidates: await forgeCandidateRepository().listOpenForProject(projectKey) };
+    } catch (error) {
+      return toFailure(error, "Couldn't load the review queue. Reload the page to try again.");
+    }
+  },
+
   async listDecisions(request) {
     try {
       const projectKey = await projectKeyFrom(request);

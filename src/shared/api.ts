@@ -1,3 +1,4 @@
+import type { Candidate } from '../domain/candidate';
 import type { Decision, DecisionInput, DecisionStatus } from '../domain/decision';
 import type { FieldErrors } from '../domain/validateDecisionInput';
 
@@ -14,18 +15,42 @@ export interface IssueSummary {
   url: string;
 }
 
+/**
+ * What the decision form sends. The server sets the project scope and the sources,
+ * so a form can't log a decision against a project or source the user didn't open.
+ */
+export type DecisionFormValues = Omit<DecisionInput, 'sources' | 'scope'> & {
+  components: string[];
+  labels: string[];
+  quote: string;
+};
+
+export interface ConfirmationDraft {
+  candidate: Candidate;
+  values: Pick<DecisionFormValues, 'title' | 'outcome' | 'rationale' | 'components' | 'labels' | 'quote'>;
+  componentOptions: string[];
+  labelOptions: string[];
+}
+
+type CandidateRef = { candidateId: string };
+
+export type CandidateReviewApi = {
+  prepareConfirmation: (payload: CandidateRef) => Outcome<{ draft: ConfirmationDraft }>;
+  confirmCandidate: (payload: CandidateRef & { values: DecisionFormValues }) => Outcome<{ decision: Decision }>;
+  dismissCandidate: (payload: CandidateRef) => Outcome<{ candidate: Candidate }>;
+  restoreCandidate: (payload: CandidateRef) => Outcome<{ candidate: Candidate }>;
+};
+
 export interface IssuePanelData {
   issue: IssueSummary;
   decisions: Decision[];
+  candidates: Candidate[];
   accountId: string;
 }
 
-/** The issue itself is always added as a source on the server, so the form can't drop it. */
-export type LogDecisionPayload = Omit<DecisionInput, 'sources'> & { quote: string };
-
-export type IssuePanelApi = {
+export type IssuePanelApi = CandidateReviewApi & {
   getIssuePanel: () => Outcome<{ data: IssuePanelData }>;
-  logDecision: (payload: LogDecisionPayload) => Outcome<{ decision: Decision }>;
+  logDecision: (payload: DecisionFormValues) => Outcome<{ decision: Decision }>;
 };
 
 export interface ListDecisionsPayload {
@@ -33,8 +58,9 @@ export interface ListDecisionsPayload {
   status?: DecisionStatus;
 }
 
-export type ProjectPageApi = {
+export type ProjectPageApi = CandidateReviewApi & {
   listDecisions: (payload: ListDecisionsPayload) => Outcome<{ decisions: Decision[]; truncated: boolean }>;
+  listCandidates: () => Outcome<{ candidates: Candidate[] }>;
   listReplacementOptions: (payload: { key: string }) => Outcome<{ decisions: Decision[] }>;
   supersedeDecision: (payload: { key: string; replacementKey: string }) => Outcome<{ decision: Decision }>;
   reverseDecision: (payload: { key: string }) => Outcome<{ decision: Decision }>;
