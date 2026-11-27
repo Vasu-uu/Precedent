@@ -13,6 +13,8 @@ export interface RankingContext {
 export interface RankedDecision {
   decision: Decision;
   score: number;
+  /** Distinct query words found in the decision. Used to keep weak single-word matches out of hints. */
+  matchedTerms: number;
 }
 
 const DAY_MS = 86_400_000;
@@ -66,13 +68,19 @@ export function rankDecisions(decisions: Decision[], context: RankingContext): R
   if (queryTokens.length === 0) {
     return [...decisions]
       .sort((a, b) => b.updatedAt - a.updatedAt)
-      .map((decision) => ({ decision, score: 0 }));
+      .map((decision) => ({ decision, score: 0, matchedTerms: 0 }));
   }
 
-  const lexical = buildBm25(decisions.map(documentTokens)).score(queryTokens);
+  const documents = decisions.map(documentTokens);
+  const lexical = buildBm25(documents).score(queryTokens);
+  const uniqueQuery = [...new Set(queryTokens)];
   return decisions
-    .map((decision, i) => ({ decision, lexical: lexical[i] ?? 0 }))
+    .map((decision, i) => ({ decision, lexical: lexical[i] ?? 0, tokens: new Set(documents[i]) }))
     .filter(({ lexical: score }) => score > 0)
-    .map(({ decision, lexical: score }) => ({ decision, score: score * contextBoost(decision, context) }))
+    .map(({ decision, lexical: score, tokens }) => ({
+      decision,
+      score: score * contextBoost(decision, context),
+      matchedTerms: uniqueQuery.filter((token) => tokens.has(token)).length,
+    }))
     .sort((a, b) => b.score - a.score || b.decision.updatedAt - a.decision.updatedAt);
 }
