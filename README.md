@@ -46,7 +46,39 @@ forge deploy
 forge install
 ```
 
-`forge register` adds your app id to `manifest.yml`. `forge install` asks which site and product to install on; pick Jira.
+`forge register` adds your app id to `manifest.yml`. Run `forge install` twice, once for Jira and once for Confluence on the same site, so page detection and the Confluence byline work. Then, in Rovo chat, open Browse agents and enable Precedent.
+
+## Demo data
+
+`npm run seed` fills a test site with a fictional team, Meridian, building a scheduling API:
+- 30 issues, with comment threads that contain nine real decisions and several decoys
+- five Confluence pages: an ADR, a design doc, meeting notes and two working pages
+- links between issues, and from issues to the pages
+
+Precedent's decisions live in the app's own storage, which can't be written from outside the app. So the seed creates the conversations, and you build the log by confirming what Precedent detects. That's also the review flow worth showing.
+
+1. In Jira, create a project with the key `MER`. In Confluence, create a space with the key `MER`. Install Precedent on both.
+2. Create an API token at id.atlassian.com, under Security, API tokens.
+3. Copy `.env.example` to `.env` and fill it in. `.env` is git-ignored; never commit the token.
+4. Run `npm run seed`. Running it again is safe: it finds what it already created and adds only what's missing.
+5. Wait about three minutes for events to arrive. Then open the project's **Decisions** page, **Needs review** tab, and confirm the detected decisions.
+6. Mark the offset pagination decision as superseded by the cursor pagination decision. The seed script prints which issues they came from.
+
+The script ends by printing the issues to open for the demo:
+- one issue that quietly reverses the session storage decision
+- one that goes against cursor pagination
+
+Pull requests are not seeded: that needs a Bitbucket workspace linked to the site.
+
+The full manual test plan is in `docs/test-plan.md`.
+
+## What it can't do yet
+
+- Detection is rule-based. It misses decisions phrased without any of its trigger phrases, and decisions that give no reason. By design it prefers missing a weak decision to flooding the queue.
+- Confluence pages only reach the review queue when their space key matches a Jira project key.
+- Related decisions use word overlap, not meaning. An issue that contradicts a decision using different words won't be linked to it.
+- Teamwork Graph results cover pull requests and deployments. Builds aren't shown, and Confluence pages and people come from Jira links.
+- UI Kit buttons can't take accessible labels, so repeated buttons such as **Confirm** on each candidate card don't name their item to screen readers.
 
 To check your changes:
 
@@ -59,7 +91,14 @@ forge lint
 ## Repository layout
 
 - `manifest.yml`: Forge modules, resources and permissions
-- `src/backend`: Forge functions (resolvers, triggers, agent actions)
-- `src/frontend`: UI Kit panels
+- `src/domain`: decision and candidate types, input validation
+- `src/detection`: candidate detection rules and text extraction
+- `src/ranking`: BM25 search and related-decision selection
+- `src/storage`: repositories on Forge custom entities
+- `src/backend`: resolvers, triggers, Jira, Confluence and Teamwork Graph access
+- `src/actions`: the agent and MCP actions
+- `src/frontend`: UI Kit issue panel, project page and Confluence byline
 - `resource/agent/prompt.txt`: the Rovo agent prompt
+- `scripts`: demo seed content and script
 - `docs/decisions.md`: platform findings and build decisions
+- `docs/test-plan.md`: manual test plan

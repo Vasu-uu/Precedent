@@ -2,6 +2,16 @@
 
 Things we found while building Precedent that differ from the original brief, or that shape later phases. Newest first.
 
+## 2026-11-27: Phase 4 seed and polish
+
+**The seed creates conversations, not decisions.** Forge app storage can't be written from outside the app, and an import endpoint (a web trigger) would be a public write path into the log. So `npm run seed` creates issues, comments, pages and links through the product REST APIs, and the demo log is built by confirming detected candidates. `test/seedData.test.ts` checks every seeded comment and page against the real detector. It also checks the demo's related-decision moments using decisions built exactly as the confirm form would prefill them.
+
+**Hints now notice new decisions.** A stored hint is reused only while it is newer than the last decision change in its project. Before this, an issue created before a decision was logged (the seed's contradicting issue, for one) kept an empty hint forever.
+
+**Detection misses weakly worded decisions, on purpose.** Seeding found that "Going with X ... so Y" scored below the threshold. "Going with" is a weak phrase, and "so" is not a reason cue, because it is far more often filler. The seed text gives its reason with "because" instead; the rules were not loosened.
+
+**Copy and accessibility pass.** No banned words, exclamation marks or emojis in UI strings; every input has a linked label. UI Kit's `Button` has no accessible-label prop, so repeated buttons can't name their item. Listed in the README and the test plan.
+
 ## 2026-11-27: Phase 3 agent, MCP and graph
 
 **All four actions are `GET` and run as the asking user.** Each action checks project visibility with `asUser()` before returning a decision, because decisions live in app storage, outside Jira permissions. The docs don't say whether `asUser()` works inside a Rovo action; if it doesn't, the actions return a clear error instead of data, and this needs a rethink at first deploy.
