@@ -75,7 +75,11 @@ describe('manifest modules', () => {
   const functionKeys = new Set(manifest.modules.function.map((f: { key: string }) => f.key));
 
   it('points every resolver and trigger at a function that exists', () => {
-    const uiModules = [...manifest.modules['jira:issuePanel'], ...manifest.modules['jira:projectPage']];
+    const uiModules = [
+      ...manifest.modules['jira:issuePanel'],
+      ...manifest.modules['jira:projectPage'],
+      ...manifest.modules['confluence:contentBylineItem'],
+    ];
     for (const module of uiModules) expect(functionKeys).toContain(module.resolver.function);
     for (const trigger of manifest.modules.trigger) expect(functionKeys).toContain(trigger.function);
   });

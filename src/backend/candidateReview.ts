@@ -1,4 +1,3 @@
-import api, { route } from '@forge/api';
 import type { Request } from '@forge/resolver';
 import type { Candidate } from '../domain/candidate';
 import { LIMITS } from '../domain/validateDecisionInput';
@@ -7,23 +6,14 @@ import type { CandidateReviewApi, ConfirmationDraft } from '../shared/api';
 import { forgeCandidateRepository } from '../storage/forgeCandidateRepository';
 import { forgeDecisionRepository } from '../storage/forgeDecisionRepository';
 import { buildDecisionInput } from './buildDecisionInput';
+import { fetchPageAsUser } from './confluenceAccess';
 import { AccessError, fetchIssueAsUser } from './jiraAccess';
 import { toFailure } from './resolverFailure';
-
-async function assertPageAccess(pageId: string): Promise<void> {
-  const response = await api
-    .asUser()
-    .requestConfluence(route`/wiki/api/v2/pages/${pageId}`, { headers: { Accept: 'application/json' } });
-  if (response.status === 404 || response.status === 403) {
-    throw new AccessError("You don't have access to the Confluence page this came from.");
-  }
-  if (!response.ok) throw new Error(`Confluence returned ${response.status} for page ${pageId}.`);
-}
 
 /** Confirms the reviewer can see the comment's issue or the page, and returns the issue's fields if any. */
 async function checkSourceAccess(candidate: Candidate) {
   if (candidate.sourceType === 'jira-comment') return fetchIssueAsUser(candidate.sourceRef);
-  await assertPageAccess(candidate.sourceRef);
+  await fetchPageAsUser(candidate.sourceRef);
   return undefined;
 }
 

@@ -67,3 +67,16 @@ export type ProjectPageApi = CandidateReviewApi & {
   supersedeDecision: (payload: { key: string; replacementKey: string }) => Outcome<{ decision: Decision }>;
   reverseDecision: (payload: { key: string }) => Outcome<{ decision: Decision }>;
 };
+
+export interface BylineData {
+  page: { id: string; title: string; url: string; spaceKey: string };
+  decisions: Decision[];
+  /** The Jira project decisions from this page are filed under, when the space key matches one. */
+  projectKey?: string;
+  accountId: string;
+}
+
+export type BylineApi = {
+  getByline: () => Outcome<{ data: BylineData }>;
+  logDecisionFromPage: (payload: DecisionFormValues) => Outcome<{ decision: Decision }>;
+};

@@ -15,6 +15,15 @@ modules:
       render: native
       title: Decisions
       icon: resource:icons;decision.svg
+  confluence:contentBylineItem:
+    - key: precedent-byline
+      resource: byline
+      resolver:
+        function: byline-resolver
+      render: native
+      title: Decisions
+      tooltip: Decisions that cite this page
+      icon: resource:icons;decision.svg
   trigger:
     - key: detect-in-jira-comments
       function: detect-in-jira-comment
@@ -137,6 +146,8 @@ modules:
       handler: backend/detectionTriggers.onJiraComment
     - key: detect-in-confluence-page
       handler: backend/detectionTriggers.onConfluencePage
+    - key: byline-resolver
+      handler: backend/bylineResolver.handler
     - key: refresh-related-decisions
       handler: backend/issueHints.onIssueChanged
     - key: find-decisions
@@ -152,6 +163,8 @@ resources:
     path: src/frontend/issuePanel/index.tsx
   - key: project-page
     path: src/frontend/projectPage/index.tsx
+  - key: byline
+    path: src/frontend/byline/index.tsx
   - key: icons
     path: resource/icons
   - key: agent-prompt
